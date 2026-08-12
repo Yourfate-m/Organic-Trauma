@@ -370,35 +370,38 @@ let state = {
   order: REACTIONS.map(r=>r.id)
 };
 
+const STORE_PREFIX = 'organic-trauma:';
+function storeGet(key){
+  try{
+    const v = localStorage.getItem(STORE_PREFIX+key);
+    return v===null ? null : v;
+  }catch(e){ return null; }
+}
+function storeSet(key, value){
+  try{ localStorage.setItem(STORE_PREFIX+key, value); }catch(e){}
+}
+
 async function loadState(){
-  try{
-    const b = await window.storage.get('bookmarks', false);
-    if(b) state.bookmarks = new Set(JSON.parse(b.value));
-  }catch(e){}
-  try{
-    const m = await window.storage.get('mastered', false);
-    if(m) state.mastered = new Set(JSON.parse(m.value));
-  }catch(e){}
-  try{
-    const t = await window.storage.get('theme', false);
-    if(t && t.value==='light') document.body.classList.add('light');
-  }catch(e){}
-  await updateStreak();
+  const b = storeGet('bookmarks');
+  if(b) try{ state.bookmarks = new Set(JSON.parse(b)); }catch(e){}
+  const m = storeGet('mastered');
+  if(m) try{ state.mastered = new Set(JSON.parse(m)); }catch(e){}
+  const t = storeGet('theme');
+  if(t === 'light') document.body.classList.add('light');
+  updateStreak();
   render();
 }
-async function saveBookmarks(){
-  try{ await window.storage.set('bookmarks', JSON.stringify([...state.bookmarks]), false); }catch(e){}
+function saveBookmarks(){
+  storeSet('bookmarks', JSON.stringify([...state.bookmarks]));
 }
-async function saveMastered(){
-  try{ await window.storage.set('mastered', JSON.stringify([...state.mastered]), false); }catch(e){}
+function saveMastered(){
+  storeSet('mastered', JSON.stringify([...state.mastered]));
 }
-async function updateStreak(){
+function updateStreak(){
   const today = new Date().toISOString().slice(0,10);
   let data = {last:null,count:0};
-  try{
-    const s = await window.storage.get('streak', false);
-    if(s) data = JSON.parse(s.value);
-  }catch(e){}
+  const s = storeGet('streak');
+  if(s) try{ data = JSON.parse(s); }catch(e){}
   if(data.last === today){
     state.streak = data.count;
     return;
@@ -407,7 +410,7 @@ async function updateStreak(){
   data.count = (data.last === yesterday) ? data.count+1 : 1;
   data.last = today;
   state.streak = data.count;
-  try{ await window.storage.set('streak', JSON.stringify(data), false); }catch(e){}
+  storeSet('streak', JSON.stringify(data));
 }
 
 function buildChips(){
@@ -657,10 +660,10 @@ document.getElementById('focusModeBtn').addEventListener('click',(e)=>{
   e.currentTarget.classList.toggle('active', state.focusMode);
   render();
 });
-document.getElementById('themeToggle').addEventListener('click',async ()=>{
+document.getElementById('themeToggle').addEventListener('click',()=>{
   document.body.classList.toggle('light');
   const isLight = document.body.classList.contains('light');
-  try{ await window.storage.set('theme', isLight?'light':'dark', false); }catch(e){}
+  storeSet('theme', isLight?'light':'dark');
 });
 
 document.addEventListener('keydown',(e)=>{
